@@ -1,0 +1,183 @@
+syntax = "proto3";
+
+package pinata;
+
+import "errorcode.proto";
+
+option go_package = "server/pb/pinata;pinatapb";
+
+// FrameMsg.mainCmd 取 pb.ServerType.ST_Pinata，subCmd 取本枚举。
+enum MsgId {
+  PinataMsgId_Unspecified = 0; // 无效消息编号。
+  ReqSceneId = 1001; // 请求场景快照。
+  RspSceneId = 1; // 返回场景快照。
+  ReqBetId = 2; // 请求旋转。
+  RspBetId = 3; // 返回旋转结果。
+  ReqLeaveId = 4; // 请求离场。
+  RspLeaveId = 5; // 返回离场结果。
+}
+
+// 盘面符号编号。
+enum EnumCard {
+  EC_VOID = 0; // 空格。
+  EC_SKULL = 1; // 骷髅。
+  EC_GUITAR = 2; // 吉他。
+  EC_SOMBRERO = 3; // 宽檐帽。
+  EC_MARACAS = 4; // 沙锤。
+  EC_CHILI = 5; // 辣椒。
+  EC_A = 11; // 牌面 A。
+  EC_K = 12; // 牌面 K。
+  EC_Q = 13; // 牌面 Q。
+  EC_J = 14; // 牌面 J。
+  EC_SCATTER = 30; // 触发免费旋转的分散符号。
+  EC_WILD = 50; // 百搭符号。
+}
+
+// 客户端请求进场或断线同步；身份来自网关认证会话。
+message ReqScene {}
+
+// 服务端返回玩家当前快照及上一笔已确认的下注结果。
+message RspScene {
+  Rule rule = 1; // 当前玩法的投注规则。
+  repeated Card board = 2; // 可省略；提供时与 RoundInfo.curCards 同布局。
+  UserData data = 3; // 当前玩家玩法状态。
+  int64 balance = 4; // 当前钱包余额，分。
+  uint64 lastRequestId = 5; // 最后已确认的下注序号，无历史为 0。
+  pb.Code code = 6; // 本次请求的公共结果码。
+  string msg = 7; // 本次请求的结果说明。
+  RspBet lastResult = 8; // 无历史时省略，内含的余额为上次结算时快照。
+}
+
+// 当前可用的基础投注档位。
+message Rule {
+  repeated int64 betList = 1; // 分。
+  int64 betDefault = 2; // 分，取自 betList。
+}
+
+// 玩家当前玩法状态。
+message UserData {
+  int64 freeTimes = 1; // 当前剩余免费次数。
+}
+
+// 客户端申请一次旋转；免费续转由服务端按玩家状态判定。
+message ReqBet {
+  int64 bet = 1; // 基础注，分；免费续转沿用触发局档位。
+  int64 buyBonus = 2; // 0 不购买，1 买免费，2 买超级免费。
+  string requestId = 3; // 本次旋转的十进制序号，原样回传。
+  bool extraBet = 4; // 加注，与购买互斥；免费续转时为 false。
+}
+
+// 服务端返回一次旋转的受理结果；成功时包含全部级联和最终结算。
+message RspBet {
+  pb.Code code = 1; // 本次请求的公共结果码。
+  string msg = 2; // 本次请求的结果说明。
+  int64 bet = 3; // 基础注，分。
+  int64 betCost = 4; // 实际扣款，分；免费续转为 0。
+  int64 win = 5; // 本次最终派彩，分。
+  repeated RoundInfo round = 6; // 按播放顺序排列的级联盘面。
+  int64 freeTimes = 7; // 结算后剩余免费次数。
+  int64 hitFree = 8; // 本次新增免费次数。
+  int64 totalFreeWin = 9; // 从基础旋转开始累计的派彩，分（客户端 roundWin × rate）。
+  int64 useFree = 10; // 1 表示本次使用免费次数，0 表示付费。
+  int64 balance = 11; // 钱包确认的结算后余额，分。
+  int64 totalFree = 12; // 当前免费链累计获授次数。
+  int32 index = 13; // 封顶时的模块游玩序号，未封顶为 0。
+  string requestId = 14; // 对应 ReqBet.requestId。
+}
+
+// 单幅盘面和该盘中奖线。
+message RoundInfo {
+  repeated Card curCards = 1; // 4 行 × 5 轴，行优先；第 0 行补入，其余 3 行可见。
+  int64 reward = 2; // 本盘线奖之和，分。
+  repeated WinLine lines = 3; // 本盘命中的中奖线列表。
+}
+
+// 盘面中的单个格子。
+message Card {
+  EnumCard icon = 1; // 格子的符号编号。
+  int64 gold = 2; // 金框标记。
+  int32 multiplier = 3; // 格子携带的倍率。
+}
+
+// 当前盘面的一条中奖线。
+message WinLine {
+  int32 line = 1; // 固定线号，1 至 20。
+  uint32 count = 2; // 自最左轴连续命中的格数。
+}
+
+// 客户端请求离开当前玩法。
+message ReqLeave {}
+
+// 服务端告知离场处理结果；未使用的免费次数保留。
+message RspLeave {
+  pb.Code code = 1; // 本次请求的公共结果码。
+}
+
+// POST /user/pinata_record_detail 的客户端请求。记录列表复用 /user/game_records。
+message ReqRecordDetail {
+  string gameNo = 1 [json_name = "game_no"]; // 记录列表中的整局编号。
+}
+
+// logdb → API 的只读 RPC 回包，同时描述客户端详情 JSON。
+// HTTP 使用 json_name，枚举输出数字，并显式输出零值及空数组，含 complete=false。
+message RspRecordDetail {
+  pb.Code code = 1; // 本次请求的公共结果码。
+  string msg = 2; // 本次请求的结果说明。
+  string gameNo = 3 [json_name = "game_no"]; // 记录列表中的整局编号。
+  int64 eventTime = 4 [json_name = "event_time"]; // 最后一次已记录旋转的 Unix 毫秒。
+  RecordDetail detail = 5; // 查询成功时提供。
+}
+
+// 一个 gameNo 覆盖一次基础旋转及其触发的全部免费旋转。
+message RecordDetail {
+  string mode = 1; // 客户端模式标识：BS、EXTRA、BUY、SUPER。
+  bool complete = 2; // 免费链仍在进行时为 false。
+  int64 betCost = 3; // 整局实际扣款，分。
+  int64 win = 4; // 整局总派彩，分；列表 win 为扣除成本后的净赢。
+  int64 balance = 5 [json_name = "Balance"]; // 最后一次已记录结算后的余额，分。
+  repeated RecordSpin spins = 6; // 按时间顺序，第一项为基础旋转。
+}
+
+// 历史记录中的一次旋转。
+message RecordSpin {
+  bool useFree = 1; // 本次旋转是否使用免费次数。
+  uint32 freePlayed = 2; // 客户端取本次旋转的模块游玩序号。
+  uint32 totalFree = 3; // 本次旋转时的模块总次数。
+  uint32 hitFree = 4; // 本次新增免费次数。
+  bool capped = 5; // 本次达到整局派彩上限。
+  int64 win = 6; // 本次最终派彩，分。
+  int64 rate = 7; // 每 credit 对应的分值，须大于零。
+  repeated RecordBoard round = 8; // 按播放顺序，至少一个盘面。
+}
+
+// 历史旋转中的一幅盘面。
+message RecordBoard {
+  repeated RecordCard curCards = 1; // 每盘 20 格，与 RoundInfo 相同顺序。
+  repeated RecordLine lines = 2; // 本盘命中的中奖线列表。
+  int32 multiplier = 3; // 本盘记录的倍率。
+}
+
+// 历史盘面中的一个格子。
+message RecordCard {
+  EnumCard icon = 1; // 格子的符号编号。
+  bool gold = 2; // 历史详情 JSON 要求布尔值。
+  int32 multiplier = 3; // 历史格子携带的倍率。
+}
+
+// 历史盘面中的一条中奖线。
+message RecordLine {
+  int32 line = 1; // 固定线号 1 至 20。
+  EnumCard icon = 2; // 此线的中奖符号。
+  repeated int32 positions = 3; // 列 × 10 + 可见行 + 2，列与行从 0 开始。
+  int64 credit = 4; // 线奖展示金额（分）= credit × 本次旋转的 rate。
+}
+
+// 玩法服保存到玩家 slot_data 的花市快照；仅在钱包确认后推进。
+message PlayerState {
+  RspBet last = 1; // 最近已确认旋转。
+  string gameNo = 2; // 当前基础旋转及后续免费旋转的共同局号。
+  RecordDetail record = 3; // 当前整局明细，含锁定的购买模式。
+  int64 startTime = 4; // 整局开始时间，Unix 毫秒。
+  int64 lastEventTime = 6; // 最近一次已确认的旋转时间，保证同局日志版本单调递增（毫秒）。
+  repeated Card triggerBoard = 5; // 免费链结束时恢复的触发盘面。
+}

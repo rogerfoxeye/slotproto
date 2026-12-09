@@ -8,6 +8,7 @@ enum LogDBMessageID {
   LogDBMessageUnspecified = 0;
   LogDBExecuteSQL = 6001; // ServerMessage.msgId，data 为 LogDBSQLRequest。
   LogDBQueryGameRecords = 6002; // 只读 RPC，不经过 Kafka。
+  LogDBQueryPinataRecordDetail = 6004; // 只读 RPC：ReqLogDBPinataRecordDetail → pinata.RspRecordDetail。
   LogDBQuerySuperAceRecordDetail = 6003; // SuperAce详情只读RPC。
 }
 
@@ -73,4 +74,10 @@ message GetSuperAceRecordDetailResp {
   int64 event_time = 4;
   int64 balance_before = 5;
   superAce.BetResp detail = 6;
+}
+
+// API → logdb。只允许按已认证玩家和花市玩法查询该玩家的整局记录。
+message ReqLogDBPinataRecordDetail {
+  int64 uid = 1; // API 从已验证的 token 获取。
+  string gameNo = 2; // 来自共享记录列表的局号。
 }

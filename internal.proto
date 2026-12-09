@@ -3,6 +3,7 @@ syntax = "proto3";
 package pb;
 
 option go_package = "server/pb;pb";
+import public "errorcode.proto";
 import "gamedb.proto";
 
 enum ServerType { // Concrete service IDs; client maincmd and registry Type use the same ID.
@@ -18,6 +19,7 @@ enum ServerType { // Concrete service IDs; client maincmd and registry Type use 
   reserved 10008;
   reserved "ST_Game";
   ST_SuperAce = 10101; // superace service; client maincmd and registry Type are 10101.
+  ST_Pinata = 10102; // 花市玩法主命令及服务注册类型。
   ST_Tmp = 10999; // Example service; retain its existing registration ID.
 }
 
@@ -47,17 +49,6 @@ message ServerMessage { // Service-to-service envelope.
   int64 login_id = 12; // API token签发代次，机器人重新登录时重置内存状态。
 }
 
-enum Code { // Common result codes.
-  C_Ok = 0; // Success.
-  C_BadRequest = 400; // Invalid request.
-  C_Unauthorized = 401; // Unauthorized.
-  C_Internal = 500; // Internal error.
-  C_Maintenance = 503; // Service maintenance; no new gameplay accepted.
-  C_NotLogin = 1001; // Not logged in.
-  C_AlreadyExists = 1002; // Resource already exists.
-  C_LoginElsewhere = 1003; // Account logged in elsewhere.
-  C_TokenInvalid = 1004; // Token is invalid, expired, or no longer active.
-}
 
 // Internal duplicate-session event; never sent as the client wire protocol.
 message UserOnline {

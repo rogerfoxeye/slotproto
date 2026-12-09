@@ -3,6 +3,7 @@ syntax = "proto3";
 package slotgame.client;
 
 import "internal.proto";
+import "errorcode.proto";
 
 option go_package = "server/pb;pb"; // 生成到 game/pb 目录。
 

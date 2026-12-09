@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package pb;
+option go_package = "server/pb;pb";
+
+enum Code { // Common result codes.
+  C_Ok = 0; // Success.
+  C_InsufficientBalance = 1; // 余额不足。
+  C_AccountingError = 2; // 账务处理异常。
+  C_Unknown = 3; // 未知错误。
+  C_TooFrequent = 4; // 请求过于频繁。
+  C_BadRequest = 400; // Invalid request.
+  C_Unauthorized = 401; // Unauthorized.
+  C_Internal = 500; // Internal error.
+  C_Maintenance = 503; // Service maintenance; no new gameplay accepted.
+  C_NotLogin = 1001; // Not logged in.
+  C_AlreadyExists = 1002; // Resource already exists.
+  C_LoginElsewhere = 1003; // Account logged in elsewhere.
+  C_TokenInvalid = 1004; // Token is invalid, expired, or no longer active.
+}
