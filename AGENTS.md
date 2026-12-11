@@ -35,3 +35,8 @@ enum EnumCard {
 - game、slotadmin 等协议使用方在业务逻辑和常量定义中引用生成的枚举，例如 `pb.ServerType_ST_SuperAce`。字段需要整数时从枚举值转换。业务代码构造 SQL 查询时，通过绑定参数传入枚举值，禁止在业务常量或 SQL 中硬编码游戏 ID。
 - 玩法消息的 `FrameMsg.mainCmd` 和服务注册类型取该玩法的 `ServerType` 值；`FrameMsg.subCmd` 取对应业务包的 `MsgId`。例如花市下注使用主命令 10102 和子命令 `ReqBetId`。
 - 部署实例 ID 用于同一服务类型下的实例寻址。例如 `superace-100` 和 `superace-200` 的实例 ID 分别为 100 和 200，游戏 ID 均为 10101。扩容时沿用已登记的游戏 ID。
+
+## 协议地图
+
+- 本仓协议总览与枚举/消息索引位于 `docs/repo-map.md`；查找 `ServerType`、`MsgId`、错误码或消息定义前优先查阅，或运行 `node generate-repo-map.mjs --filter <关键字>` 局部过滤。
+- 新增、删除或重命名 `.proto` 文件、消息或枚举后，执行 `node generate-repo-map.mjs` 同步刷新 `docs/repo-map.md`，不得手工编辑生成内容。
