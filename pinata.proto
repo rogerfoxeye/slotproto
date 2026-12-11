@@ -172,6 +172,29 @@ message RecordLine {
   int64 credit = 4; // 线奖展示金额（分）= credit × 本次旋转的 rate。
 }
 
+// 花市下注模式（用于水位控盘累计与配置映射）。
+enum EnumStage {
+  ES_UNSPECIFIED = 0; // 未指定下注模式。
+  ES_NORMAL = 1; // 普通旋转（normal）。
+  ES_ANTE = 2; // 加注旋转（ante）。
+  ES_BUY_FREE = 3; // 购买普通免费（buy_free）。
+  ES_BUY_SUPER = 4; // 购买超级免费（buy_super）。
+}
+
+// 单个模式下的玩家历史累计投注与返奖（分）。
+message StageTotal {
+  int64 bet = 1; // 历史累计实扣总额，分。
+  int64 win = 2; // 历史累计返奖总额，分。
+}
+
+// 付费局预抽出的单次待播放免费旋转（已按触发时的配置快照完成结算）。
+message PendingSpin {
+  repeated RoundInfo round = 1; // 按播放顺序排列的 4×5 级联盘面。
+  repeated RecordBoard recordRound = 2; // 对应历史详情盘面列表。
+  int64 rawWin = 3; // 本转预分配应付派彩，分（按整局累计定点数差额取整并已对齐封顶）。
+  bool capped = 4; // 本转是否达到整局精确封顶上限（true 时播完本转即结束免费链）。
+}
+
 // 玩法服保存到玩家 slot_data 的花市快照；仅在钱包确认后推进。
 message PlayerState {
   RspBet last = 1; // 最近已确认旋转。
@@ -180,4 +203,9 @@ message PlayerState {
   int64 startTime = 4; // 整局开始时间，Unix 毫秒。
   int64 lastEventTime = 6; // 最近一次已确认的旋转时间，保证同局日志版本单调递增（毫秒）。
   repeated Card triggerBoard = 5; // 免费链结束时恢复的触发盘面。
+  map<int32, StageTotal> stageTotals = 7; // 按 EnumStage 枚举值记录的玩家历史累计扣款与返奖。
+  repeated PendingSpin pendingFreeSpins = 8; // 当前免费链待消费的预抽免费旋转队列。
+  EnumStage activeStage = 9; // 当前免费链所属下注模式。
+  int64 roundCapWin = 10; // 当前整局封顶金额，分（按触发时配置锁定）。
+  int64 activeRate = 11; // 当前免费链使用的历史详情 rate（按触发时配置锁定）。
 }
